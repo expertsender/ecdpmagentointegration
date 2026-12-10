@@ -9,25 +9,14 @@ namespace ExpertSender\Ecdp\Service;
 
 use ExpertSender\Ecdp\Api\ConsentRepositoryInterface;
 use ExpertSender\Ecdp\Api\Data\TaskInterface;
-use ExpertSender\Ecdp\Api\Data\TaskInterfaceFactory;
-use ExpertSender\Ecdp\Api\TaskRepositoryInterface;
 use ExpertSender\Ecdp\Model\Api\Dto\Customer\Consent;
 use ExpertSender\Ecdp\Model\FormsConfig;
+use ExpertSender\Ecdp\Model\ResourceModel\Task as TaskResource;
 use Magento\Store\Model\StoreManagerInterface;
 use Psr\Log\LoggerInterface;
 
 class TaskService
 {
-    /**
-     * @var \ExpertSender\Ecdp\Api\Data\TaskInterfaceFactory
-     */
-    protected $taskFactory;
-
-    /**
-     * @var \ExpertSender\Ecdp\Api\TaskRepositoryInterface
-     */
-    protected $taskRepository;
-
     /**
      * @var \ExpertSender\Ecdp\Api\ConsentRepositoryInterface
      */
@@ -44,28 +33,30 @@ class TaskService
     protected $storeManager;
 
     /**
-     * @param \ExpertSender\Ecdp\Api\Data\TaskInterfaceFactory $taskFactory
-     * @param \ExpertSender\Ecdp\Api\TaskRepositoryInterface $taskRepository
+     * @var \ExpertSender\Ecdp\Model\ResourceModel\Task
+     */
+    protected $taskResource;
+
+    /**
      * @param \ExpertSender\Ecdp\Api\ConsentRepositoryInterface $consentRepository
      * @param \Psr\Log\LoggerInterface $logger
      * @param \Magento\Store\Model\StoreManagerInterface $storeManager
+     * @param \ExpertSender\Ecdp\Model\ResourceModel\Task $taskResource
      */
     public function __construct(
-        TaskInterfaceFactory $taskFactory,
-        TaskRepositoryInterface $taskRepository,
         ConsentRepositoryInterface $consentRepository,
         LoggerInterface $logger,
-        StoreManagerInterface $storeManager
+        StoreManagerInterface $storeManager,
+        TaskResource $taskResource
     ) {
-        $this->taskFactory = $taskFactory;
-        $this->taskRepository = $taskRepository;
         $this->consentRepository = $consentRepository;
         $this->logger = $logger;
         $this->storeManager = $storeManager;
+        $this->taskResource = $taskResource;
     }
 
     /**
-     * @param string $task
+     * @param string $taskName
      * @param int|null $objectId
      * @param array|null $customData
      * @param int|null $storeId
@@ -81,47 +72,58 @@ class TaskService
             return false;
         }
 
-        $task = null;
-
-        if (null !== $objectId) {
-            $task = $this->taskRepository->getByTaskAndObjectId($taskName, $objectId);
+        if (null === $storeId) {
+            $storeId = (int) $this->storeManager->getStore()->getId();
         }
 
-        if (null === $task) {
-            if (null === $storeId) {
-                $storeId = (int) $this->storeManager->getStore()->getId();
-            }
+        if (null === $objectId) {
+            // Guest rows are identified by custom data and never merged (FR-021).
+            $this->taskResource->insert($taskName, $customData, $storeId);
 
-            $task = $this->taskFactory->create()
-                ->setTask($taskName)
-                ->setObjectId($objectId)
-                ->setStore($storeId);
+            return true;
         }
 
-        $task->setAttempts(0)->setCustomData($customData);
-        $this->taskRepository->save($task);
+        // One row per (task, object_id); custom data merged per FR-027.
+        $this->taskResource->upsertMerged($taskName, $objectId, $storeId, $customData);
 
         return true;
     }
 
     /**
+     * Queue the single order sync task (FR-010): one row per order, version bumped on every call.
+     *
+     * @param int $orderId
+     * @param int $storeId
+     * @param bool $force send with AddOrReplace regardless of the stored hash (FR-044)
+     * @return bool
+     */
+    public function createOrderSyncTask(int $orderId, int $storeId, bool $force = false)
+    {
+        $this->taskResource->upsert(TaskInterface::TASK_ORDER_SYNC, $orderId, $storeId, $force);
+
+        return true;
+    }
+
+    /**
+     * @deprecated Use createOrderSyncTask().
      * @param int $orderId
      * @param int|null $storeId
      * @return bool
      */
     public function createOrderAddTask(int $orderId, ?int $storeId = null)
     {
-        return $this->createTask(TaskInterface::TASK_ORDER_ADD, $orderId, null, $storeId);
+        return $this->createOrderSyncTask($orderId, $this->resolveStoreId($storeId));
     }
 
     /**
+     * @deprecated Use createOrderSyncTask().
      * @param int $orderId
      * @param int|null $storeId
      * @return bool
      */
     public function createOrderUpdateTask(int $orderId, ?int $storeId = null)
     {
-        return $this->createTask(TaskInterface::TASK_ORDER_UPDATE, $orderId, null, $storeId);
+        return $this->createOrderSyncTask($orderId, $this->resolveStoreId($storeId));
     }
 
     /**
@@ -156,13 +158,23 @@ class TaskService
     }
 
     /**
-     * @param int $customerId
+     * @deprecated Use createOrderSyncTask().
+     * @param int $orderId
      * @param int|null $storeId
      * @return bool
      */
     public function createOrderStatusUpdateTask(int $orderId, ?int $storeId = null)
     {
-        return $this->createTask(TaskInterface::TASK_ORDER_STATUS_UPDATE, $orderId, null, $storeId);
+        return $this->createOrderSyncTask($orderId, $this->resolveStoreId($storeId));
+    }
+
+    /**
+     * @param int|null $storeId
+     * @return int
+     */
+    protected function resolveStoreId(?int $storeId): int
+    {
+        return null === $storeId ? (int) $this->storeManager->getStore()->getId() : $storeId;
     }
 
     /**
