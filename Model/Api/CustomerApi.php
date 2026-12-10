@@ -19,6 +19,9 @@ class CustomerApi extends EcdpApi
     protected const MODE_ADD_OR_REPLACE = 'AddOrUpdate';
     protected const MODE_REPLACE = 'Update';
 
+    public const CUSTOMER_MODE_ADD = self::MODE_ADD;
+    public const CUSTOMER_MODE_ADD_OR_UPDATE = self::MODE_ADD_OR_REPLACE;
+
     /**
      * @param \ExpertSender\Ecdp\Model\Api\Dto\Customer $customer
      * @return \ExpertSender\Ecdp\Model\Api\ApiResponse

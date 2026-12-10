@@ -129,4 +129,22 @@
             <argument name="logger" xsi:type="object">ExpertSenderApiLogger</argument>
         </arguments>
     </type>
+    <type name="Magento\Framework\Console\CommandListInterface">
+        <arguments>
+            <argument name="commands" xsi:type="array">
+                <item name="expertsender_orders_resync" xsi:type="object">ExpertSender\Ecdp\Console\Command\OrderResyncCommand</item>
+            </argument>
+        </arguments>
+    </type>
+    <type name="ExpertSender\Ecdp\Console\Command\OrderResyncCommand">
+        <arguments>
+            <argument name="resyncService" xsi:type="object">ExpertSender\Ecdp\Service\OrderResyncService\Proxy</argument>
+        </arguments>
+    </type>
+    <type name="ExpertSender\Ecdp\Setup\TaskQueueMigration">
+        <arguments>
+            <argument name="logger" xsi:type="object">Psr\Log\LoggerInterface</argument>
+            <argument name="merger" xsi:type="object">ExpertSender\Ecdp\Service\Queue\CustomDataMerger</argument>
+        </arguments>
+    </type>
 </config>

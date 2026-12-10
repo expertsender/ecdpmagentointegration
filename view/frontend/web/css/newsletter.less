@@ -4,7 +4,9 @@
  * @package ExpertSender_Ecdp
  */
 
-.form.subscribe {
+// Everything is scoped to the module's own footer form (newsletter.phtml). newsletter.css is loaded on every page,
+// also when use_custom_newsletter_form is off, so unscoped rules would restyle Magento's native newsletter block.
+.expertsender-newsletter .form.subscribe {
     .field.choice label {
         clip: auto;
         height: auto;
@@ -13,5 +15,56 @@
 
     legend {
         display: none;
+    }
+}
+
+// Custom footer newsletter form: e-mail and Subscribe on one row, consents on their own full-width row below.
+// Luma lays the form out as a table and hides .label absolutely, which put the consent labels over the button.
+.block.newsletter.expertsender-newsletter .form.subscribe {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-start;
+
+    .field.newsletter {
+        flex: 1 1 auto;
+        min-width: 0;
+        order: 1;
+    }
+
+    .actions {
+        display: block;
+        order: 2;
+        width: auto;
+    }
+
+    .field.customer-consents {
+        display: block;
+        flex: 0 0 100%;
+        margin: 10px 0 0;
+        order: 3;
+
+        .field.choice {
+            align-items: flex-start;
+            display: flex;
+            margin: 0 0 5px;
+
+            &:before {
+                display: none;
+            }
+
+            // Luma's .block.newsletter input rule (spacing for the e-mail icon) also hits the checkboxes.
+            input[type='checkbox'] {
+                flex: none;
+                margin: 3px 0 0;
+                padding: 0;
+            }
+        }
+
+        .field.choice label {
+            margin: 0 0 0 6px;
+            overflow: visible;
+            position: static;
+            white-space: normal;
+        }
     }
 }

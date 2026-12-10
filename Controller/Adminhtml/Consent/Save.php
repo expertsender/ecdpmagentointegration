@@ -10,6 +10,7 @@ namespace ExpertSender\Ecdp\Controller\Adminhtml\Consent;
 use ExpertSender\Ecdp\Api\ConsentRepositoryInterface;
 use ExpertSender\Ecdp\Api\Data\ConsentInterface;
 use ExpertSender\Ecdp\Api\Data\ConsentInterfaceFactory;
+use ExpertSender\Ecdp\Model\Consent\EcdpConsentValue;
 use Magento\Backend\App\Action;
 use Magento\Backend\App\Action\Context;
 use Magento\Framework\Exception\AlreadyExistsException;
@@ -31,18 +32,26 @@ class Save extends Action
     protected $consentRepository;
 
     /**
+     * @var \ExpertSender\Ecdp\Model\Consent\EcdpConsentValue
+     */
+    protected $ecdpConsentValue;
+
+    /**
      * @param \ExpertSender\Ecdp\Api\Data\ConsentInterfaceFactory $consentFactory
      * @param \ExpertSender\Ecdp\Api\ConsentRepositoryInterface $consentRepository
      * @param \Magento\Backend\App\Action\Context $context
+     * @param \ExpertSender\Ecdp\Model\Consent\EcdpConsentValue $ecdpConsentValue
      */
     public function __construct(
         Context $context,
         ConsentInterfaceFactory $consentFactory,
-        ConsentRepositoryInterface $consentRepository
+        ConsentRepositoryInterface $consentRepository,
+        EcdpConsentValue $ecdpConsentValue
     ) {
         parent::__construct($context);
         $this->consentFactory = $consentFactory;
         $this->consentRepository = $consentRepository;
+        $this->ecdpConsentValue = $ecdpConsentValue;
     }
 
     /**
@@ -55,9 +64,6 @@ class Save extends Action
 
         if ($data) {
             $id = $this->getRequest()->getParam('id');
-            list($ecdpId, $ecdpLabel) = explode('_', $data[ConsentInterface::ECDP_ID], 2);
-            $data[ConsentInterface::ECDP_ID] = $ecdpId;
-            $data[ConsentInterface::ECDP_LABEL] = $ecdpLabel;
 
             if ($id) {
                 try {
@@ -70,6 +76,31 @@ class Save extends Action
             } else {
                 $consent = $this->consentFactory->create();
             }
+
+            $storeId = isset($data[ConsentInterface::STORE]) && is_scalar($data[ConsentInterface::STORE])
+                ? (int) $data[ConsentInterface::STORE]
+                : (int) $this->getRequest()->getParam('store');
+            $postedEcdpId = $data[ConsentInterface::ECDP_ID] ?? '';
+
+            try {
+                if (!is_scalar($postedEcdpId)) {
+                    throw new LocalizedException(__('Choose a valid ExpertSender CDP consent.'));
+                }
+
+                list($ecdpId, $ecdpLabel) = $this->ecdpConsentValue->resolve(
+                    (string) $postedEcdpId,
+                    $storeId,
+                    (int) $consent->getEcdpId(),
+                    (string) $consent->getEcdpLabel()
+                );
+            } catch (LocalizedException $ex) {
+                $this->messageManager->addErrorMessage($ex->getMessage());
+
+                return $resultRedirect->setPath('*/*/edit', ['id' => $id]);
+            }
+
+            $data[ConsentInterface::ECDP_ID] = $ecdpId;
+            $data[ConsentInterface::ECDP_LABEL] = $ecdpLabel;
 
             $consent->setData($data);
 

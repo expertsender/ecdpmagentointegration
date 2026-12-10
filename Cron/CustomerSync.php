@@ -8,23 +8,16 @@
 namespace ExpertSender\Ecdp\Cron;
 
 use ExpertSender\Ecdp\Api\Data\TaskInterface;
-use ExpertSender\Ecdp\Api\TaskRepositoryInterface;
 use ExpertSender\Ecdp\Model\Config;
 use ExpertSender\Ecdp\Service\CustomerService;
-use Magento\Framework\Api\SearchCriteriaBuilderFactory;
-use Psr\Log\LoggerInterface;
+use ExpertSender\Ecdp\Service\Queue\TaskQueueRunner;
 
 class CustomerSync
 {
     /**
-     * @var \ExpertSender\Ecdp\Api\TaskRepositoryInterface
+     * @var \ExpertSender\Ecdp\Service\Queue\TaskQueueRunner
      */
-    protected $taskRepository;
-
-    /**
-     * @var \Magento\Framework\Api\SearchCriteriaBuilderFactory
-     */
-    protected $searchCriteriaBuilderFactory;
+    protected $runner;
 
     /**
      * @var \ExpertSender\Ecdp\Service\CustomerService
@@ -37,29 +30,18 @@ class CustomerSync
     protected $config;
 
     /**
-     * @var \Psr\Log\LoggerInterface
-     */
-    protected $logger;
-
-    /**
-     * @param \ExpertSender\Ecdp\Api\TaskRepositoryInterface $taskRepository
-     * @param \Magento\Framework\Api\SearchCriteriaBuilderFactory $searchCriteriaBuilderFactory
+     * @param \ExpertSender\Ecdp\Service\Queue\TaskQueueRunner $runner
      * @param \ExpertSender\Ecdp\Service\CustomerService $customerService
      * @param \ExpertSender\Ecdp\Model\Config $config
-     * @param \Psr\Log\LoggerInterface $logger
      */
     public function __construct(
-        TaskRepositoryInterface $taskRepository,
-        SearchCriteriaBuilderFactory $searchCriteriaBuilderFactory,
+        TaskQueueRunner $runner,
         CustomerService $customerService,
-        Config $config,
-        LoggerInterface $logger
+        Config $config
     ) {
-        $this->taskRepository = $taskRepository;
-        $this->searchCriteriaBuilderFactory = $searchCriteriaBuilderFactory;
+        $this->runner = $runner;
         $this->customerService = $customerService;
         $this->config = $config;
-        $this->logger = $logger;
     }
 
     /**
@@ -67,50 +49,15 @@ class CustomerSync
      */
     public function execute()
     {
-        $searchCriteria = $this->searchCriteriaBuilderFactory->create()
-            ->addFilter(
-                'task',
-                [
-                    TaskInterface::TASK_CUSTOMER_ADD,
-                    TaskInterface::TASK_CUSTOMER_UPDATE,
-                    TaskInterface::TASK_GUEST_CUSTOMER_UPDATE
-                ],
-                'in'
-            )->create();
-
-        $tasks = $this->taskRepository->getList($searchCriteria);
-
-        foreach ($tasks->getItems() as $task) {
-            try {
-                if (TaskInterface::TASK_CUSTOMER_ADD === $task->getTask()) {
-                    $this->customerService->sendNewCustomer(
-                        $task->getObjectId(),
-                        $task->getCustomData()
-                    );
-                } elseif (TaskInterface::TASK_CUSTOMER_UPDATE === $task->getTask()) {
-                    $this->customerService->sendCustomerUpdate(
-                        $task->getObjectId(),
-                        $task->getCustomData()
-                    );
-                } else {
-                    $this->customerService->sendGuestCustomerUpdate(
-                        $task->getCustomData(),
-                        $task->getStore()
-                    );
-                }
-
-                $this->taskRepository->delete($task);
-            } catch (\Exception $ex) {
-                $this->logger->error($ex->getMessage(), ['taskId' => $task->getId()]);
-                $attempts = $task->getAttempts() + 1;
-
-                if ($attempts >= $this->config->getCustomerSyncMaxAttempts()) {
-                    $this->taskRepository->delete($task);
-                } else {
-                    $task->setAttempts($attempts);
-                    $this->taskRepository->save($task);
-                }
-            }
-        }
+        $this->runner->run(
+            [
+                TaskInterface::TASK_CUSTOMER_ADD,
+                TaskInterface::TASK_CUSTOMER_UPDATE,
+                TaskInterface::TASK_GUEST_CUSTOMER_UPDATE
+            ],
+            $this->customerService,
+            max(1, (int) $this->config->getCustomerSyncMaxAttempts()),
+            TaskQueueRunner::ENTITY_CUSTOMER
+        );
     }
 }
