@@ -154,7 +154,7 @@ class Product
     }
 
     /**
-     * @return string
+     * @return string|null Omitted from the payload when null (FR-007)
      */
     public function getUrl()
     {
@@ -174,7 +174,7 @@ class Product
     }
 
     /**
-     * @return string
+     * @return string|null Omitted from the payload when null (FR-007)
      */
     public function getImageUrl()
     {
@@ -193,7 +193,7 @@ class Product
     }
 
     /**
-     * @return string
+     * @return string|null Omitted from the payload when null (FR-007)
      */
     public function getCategory()
     {
@@ -212,7 +212,7 @@ class Product
     }
 
     /**
-     * @return array
+     * @return array|null Omitted from the payload when null (FR-007)
      */
     public function getProductAttributes()
     {

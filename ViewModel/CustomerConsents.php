@@ -153,8 +153,14 @@ class CustomerConsents implements ArgumentInterface
             $ecdpConsentId = $consentModel->getEcdpId();
             $consentTaskStatus = $this->getConsentTaskStatus($ecdpConsentId);
 
-            if (null !== $consentTaskStatus && Consent::VALUE_FALSE === $consentTaskStatus) {
-                return false;
+            // A value still queued for this customer is newer than ECDP: it wins either way, so saving the page
+            // again before cron runs keeps a pending consent (True or awaiting confirmation) instead of withdrawing it.
+            if (null !== $consentTaskStatus) {
+                if (Consent::VALUE_FALSE === $consentTaskStatus) {
+                    return false;
+                }
+
+                continue;
             }
 
             $assignedConsent = array_filter($this->getCustomerConsents(), function ($consent) use ($ecdpConsentId) {
@@ -233,7 +239,16 @@ class CustomerConsents implements ArgumentInterface
      */
     public function getConsentTaskStatus(int $consentId)
     {
-        foreach ($this->getCustomerTasks() as $task) {
+        // A customer can have both a customer_add and a customer_update row (one row per task). The newer row was
+        // created later, so it has the higher id: read it first so its value wins.
+        $tasks = array_values($this->getCustomerTasks());
+        usort($tasks, function ($a, $b) {
+            /** @var \ExpertSender\Ecdp\Api\Data\TaskInterface $a */
+            /** @var \ExpertSender\Ecdp\Api\Data\TaskInterface $b */
+            return (int) $b->getId() <=> (int) $a->getId();
+        });
+
+        foreach ($tasks as $task) {
             $customData = $task->getCustomData();
 
             if (null !== $customData && isset($customData['consentsData'])

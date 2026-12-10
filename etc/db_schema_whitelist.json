@@ -20,7 +20,9 @@
             "object_id": true,
             "attempts": true,
             "custom_data": true,
-            "store": true
+            "store": true,
+            "version": true,
+            "force_send": true
         },
         "constraint": {
             "PRIMARY": true,
@@ -68,6 +70,17 @@
             "PRIMARY": true,
             "ENDORA_EXPERTSENDER_ORDER_STS_MAPPINGS_ECDP_ORDER_STS_STORE": true,
             "ENDORA_EXPERTSENDER_ORDER_STATUS_MAPPINGS_STORE_STORE_STORE_ID": true
+        }
+    },
+    "endora_expertsender_order_sync_hashes": {
+        "column": {
+            "order_id": true,
+            "store": true,
+            "payload_hash": true,
+            "updated_at": true
+        },
+        "constraint": {
+            "PRIMARY": true
         }
     }
 }

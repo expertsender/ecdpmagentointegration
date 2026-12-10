@@ -7,7 +7,7 @@
 
 namespace ExpertSender\Ecdp\Model;
 
-use ExpertSender\Ecdp\Exception\EESException;
+use ExpertSender\Ecdp\Exception\TransportException;
 use ExpertSender\Ecdp\Model\Api\ApiResponse;
 use \Magento\Framework\HTTP\Client\Curl;
 use \ExpertSender\Ecdp\Model\Config;
@@ -63,7 +63,7 @@ class HttpClient extends Curl
      * @param int $storeId
      * @param array $headers
      * @return \ExpertSender\Ecdp\Model\Api\ApiResponse
-     * @throws \ExpertSender\Ecdp\Exception\EESException
+     * @throws \ExpertSender\Ecdp\Exception\TransportException
      */
     public function makePost(string $endpoint, array $data, int $storeId, array $headers = [])
     {
@@ -74,7 +74,11 @@ class HttpClient extends Curl
         try {
             $this->makeRequest('POST', $endpoint, $data);
         } catch (\Exception $ex) {
-            throw new EESException(__('Post request exception: %1', $ex->getMessage()));
+            throw new TransportException(
+                __('Post request exception: %1', $ex->getMessage()),
+                ['reason' => TransportException::REASON_TRANSPORT_ERROR, 'error' => $ex->getMessage()],
+                $ex
+            );
         }
 
         return new ApiResponse($this->getStatus(), $this->getBody());
@@ -86,7 +90,7 @@ class HttpClient extends Curl
      * @param int $storeId
      * @param array $headers
      * @return \ExpertSender\Ecdp\Model\Api\ApiResponse
-     * @throws \ExpertSender\Ecdp\Exception\EESException
+     * @throws \ExpertSender\Ecdp\Exception\TransportException
      */
     public function makePut(string $endpoint, array $data, int $storeId, array $headers = [])
     {
@@ -97,7 +101,11 @@ class HttpClient extends Curl
         try {
             $this->makeRequest('PUT', $endpoint, $data);
         } catch (\Exception $ex) {
-            throw new EESException(__('Put request exception: %1', $ex->getMessage()));
+            throw new TransportException(
+                __('Put request exception: %1', $ex->getMessage()),
+                ['reason' => TransportException::REASON_TRANSPORT_ERROR, 'error' => $ex->getMessage()],
+                $ex
+            );
         }
 
         return new ApiResponse($this->getStatus(), $this->getBody());
@@ -108,7 +116,7 @@ class HttpClient extends Curl
      * @param int $storeId
      * @param array $headers
      * @return \ExpertSender\Ecdp\Model\Api\ApiResponse
-     * @throws \ExpertSender\Ecdp\Exception\EESException
+     * @throws \ExpertSender\Ecdp\Exception\TransportException
      */
     public function makeGet(string $endpoint, int $storeId, array $headers = [])
     {
@@ -117,7 +125,11 @@ class HttpClient extends Curl
         try {
             $this->makeRequest('GET', $endpoint);
         } catch (\Exception $ex) {
-            throw new EESException(__('Get request exception: %1', $ex->getMessage()));
+            throw new TransportException(
+                __('Get request exception: %1', $ex->getMessage()),
+                ['reason' => TransportException::REASON_TRANSPORT_ERROR, 'error' => $ex->getMessage()],
+                $ex
+            );
         }
 
         return new ApiResponse($this->getStatus(), $this->getBody());
@@ -253,7 +265,11 @@ class HttpClient extends Curl
         if ($err) {
             $this->doError(curl_error($this->_ch));
         }
-        curl_close($this->_ch);
+        // No effect since PHP 8.0 (handles are freed with the object) and deprecated in 8.5, where Magento's
+        // error handler turns the deprecation into an exception after the request has already been sent.
+        if (PHP_VERSION_ID < 80000) {
+            curl_close($this->_ch);
+        }
 
         $this->logger->debug(
             'ExpertSender API Response:',

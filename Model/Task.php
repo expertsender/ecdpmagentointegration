@@ -127,4 +127,36 @@ class Task extends AbstractModel implements TaskInterface
     {
         return $this->setData(self::STORE, $store);
     }
+
+    /**
+     * {@inheritdoc}
+     */
+    public function getVersion()
+    {
+        return (int) $this->getData(self::VERSION);
+    }
+
+    /**
+     * {@inheritdoc}
+     */
+    public function setVersion($version)
+    {
+        return $this->setData(self::VERSION, (int) $version);
+    }
+
+    /**
+     * {@inheritdoc}
+     */
+    public function getForceSend()
+    {
+        return (int) $this->getData(self::FORCE_SEND);
+    }
+
+    /**
+     * {@inheritdoc}
+     */
+    public function setForceSend($forceSend)
+    {
+        return $this->setData(self::FORCE_SEND, $forceSend ? 1 : 0);
+    }
 }

@@ -8,8 +8,9 @@
 namespace ExpertSender\Ecdp\Model\Api;
 
 use ExpertSender\Ecdp\Model\Api\Dto\Order;
-use ExpertSender\Ecdp\Model\Api\Dto\Order\Status;
-use ExpertSender\Ecdp\Model\Api\EcdpApi;
+use ExpertSender\Ecdp\Model\Config;
+use ExpertSender\Ecdp\Model\HttpClient;
+use ExpertSender\Ecdp\Service\OrderPayloadBuilder;
 
 class OrderApi extends EcdpApi
 {
@@ -18,6 +19,43 @@ class OrderApi extends EcdpApi
     protected const MODE_ADD = 'Add';
     protected const MODE_ADD_OR_REPLACE = 'AddOrReplace';
     protected const MODE_REPLACE = 'Replace';
+
+    public const ORDER_MODE_ADD = self::MODE_ADD;
+    public const ORDER_MODE_ADD_OR_REPLACE = self::MODE_ADD_OR_REPLACE;
+
+    /**
+     * @var \ExpertSender\Ecdp\Service\OrderPayloadBuilder
+     */
+    protected $payloadBuilder;
+
+    /**
+     * @param \ExpertSender\Ecdp\Model\HttpClient $httpClient
+     * @param \ExpertSender\Ecdp\Model\Config $config
+     * @param \ExpertSender\Ecdp\Service\OrderPayloadBuilder $payloadBuilder
+     */
+    public function __construct(HttpClient $httpClient, Config $config, OrderPayloadBuilder $payloadBuilder)
+    {
+        parent::__construct($httpClient, $config);
+        $this->payloadBuilder = $payloadBuilder;
+    }
+
+    /**
+     * POST one order data element (FR-006).
+     *
+     * @param array $data the element built by OrderPayloadBuilder::build()
+     * @param string $mode
+     * @param int $storeId
+     * @return \ExpertSender\Ecdp\Model\Api\ApiResponse
+     * @throws \ExpertSender\Ecdp\Exception\TransportException
+     */
+    public function postOrderData(array $data, string $mode, int $storeId)
+    {
+        return $this->httpClient->makePost(
+            $this->getUrl(self::URL),
+            ['data' => [$data], 'mode' => $mode],
+            $storeId
+        );
+    }
 
     /**
      * @param \ExpertSender\Ecdp\Model\Api\Dto\Order $order
@@ -39,91 +77,11 @@ class OrderApi extends EcdpApi
 
     /**
      * @param \ExpertSender\Ecdp\Model\Api\Dto\Order $order
-     * @return \ExpertSender\Ecdp\Model\Api\ApiResponse
-     */
-    public function replaceOrder(Order $order)
-    {
-        return $this->postOrder($order, self::MODE_REPLACE);
-    }
-
-    /**
-     * @param \ExpertSender\Ecdp\Model\Api\Dto\Order\Status $orderStatus
-     * @return \ExpertSender\Ecdp\Model\Api\ApiResponse
-     */
-    public function updateOrderStatus(Status $orderStatus)
-    {
-        $payload = [
-            'orderId' => $orderStatus->getOrderId(),
-            'orderStatus' => $orderStatus->getOrderStatus()
-        ];
-
-        if (null !== $orderStatus->getWebsiteId()) {
-            $payload['websiteId'] = $orderStatus->getWebsiteId();
-        }
-
-        return $this->httpClient->makePut(
-            $this->getUrl(self::URL . '/status'),
-            $payload,
-            $orderStatus->getMagentoStoreId()
-        );
-    }
-
-    /**
-     * @param \ExpertSender\Ecdp\Model\Api\Dto\Order $order
      * @param string $mode
      * @return \ExpertSender\Ecdp\Model\Api\ApiResponse
      */
     protected function postOrder(Order $order, string $mode)
     {
-        $customer = $order->getCustomer();
-        $products = $order->getProducts();
-
-        $productsArray = [];
-
-        foreach ($products as $product) {
-            $productsArray[] = [
-                'id' => $product->getId(),
-                'name' => $product->getName(),
-                'price' => $product->getPrice(),
-                'quantity' => $product->getQuantity(),
-                'returned' => $product->getReturned(),
-                'url' => $product->getUrl(),
-                'imageUrl' => $product->getImageUrl(),
-                'category' => $product->getCategory(),
-                'productAttributes' => $product->getProductAttributes()
-            ];
-        }
-
-        $data = [
-            'id' => $order->getId(),
-            'date' => $order->getDate(),
-            'totalValue' => $order->getTotalValue(),
-            'customer' => [
-                'email' => $customer->getEmail(),
-                'phone' => $customer->getPhone(),
-                'crmId' => $customer->getCrmId()
-            ],
-            'products' => $productsArray,
-            'timeZone' => $order->getTimeZone(),
-            'websiteId' => $order->getWebsiteId(),
-            'currency' => $order->getCurrency(),
-            'returnsValue' => $order->getReturnsValue(),
-            'orderAttributes' => $order->getOrderAttributes()
-        ];
-
-        if (null !== $order->getWebsiteId()) {
-            $data['websiteId'] = $order->getWebsiteId();
-        }
-
-        $payload = [
-            'data' => [$data],
-            'mode' => $mode
-        ];
-
-        return $this->httpClient->makePost(
-            $this->getUrl(self::URL),
-            $payload,
-            $order->getMagentoStoreId()
-        );
+        return $this->postOrderData($this->payloadBuilder->build($order), $mode, (int) $order->getMagentoStoreId());
     }
 }
