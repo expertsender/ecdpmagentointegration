@@ -15,12 +15,27 @@ interface TaskInterface
     public const ATTEMPTS = 'attempts';
     public const CUSTOM_DATA = 'custom_data';
     public const STORE = 'store';
+    public const VERSION = 'version';
+    public const FORCE_SEND = 'force_send';
 
+    public const TASK_ORDER_SYNC = 'order_sync';
+
+    /**
+     * @deprecated Replaced by TASK_ORDER_SYNC. Only the queue migration reads it.
+     */
     public const TASK_ORDER_ADD = 'order_add';
+
+    /**
+     * @deprecated Replaced by TASK_ORDER_SYNC. Only the queue migration reads it.
+     */
     public const TASK_ORDER_UPDATE = 'order_update';
     public const TASK_CUSTOMER_ADD = 'customer_add';
     public const TASK_CUSTOMER_UPDATE = 'customer_update';
     public const TASK_GUEST_CUSTOMER_UPDATE = 'guest_customer_update';
+
+    /**
+     * @deprecated Replaced by TASK_ORDER_SYNC. Only the queue migration reads it.
+     */
     public const TASK_ORDER_STATUS_UPDATE = 'order_status_update';
 
     /**
@@ -88,4 +103,26 @@ interface TaskInterface
      * @return self
      */
     public function setStore(int $store);
+
+    /**
+     * @return int
+     */
+    public function getVersion();
+
+    /**
+     * @param int $version
+     * @return self
+     */
+    public function setVersion($version);
+
+    /**
+     * @return int
+     */
+    public function getForceSend();
+
+    /**
+     * @param int|bool $forceSend
+     * @return self
+     */
+    public function setForceSend($forceSend);
 }

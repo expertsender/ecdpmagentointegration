@@ -61,7 +61,8 @@ class Options implements OptionSourceInterface
                 );
 
                 $this->options = array_map(function ($consent) {
-                    $consent['value'] = $consent['value'] . '_' . $consent['label'];
+                    // Bare id: matches the stored ecdp_id, so the edit form preselects it (Save resolves the label).
+                    $consent['value'] = (string) $consent['value'];
                     return $consent;
                 }, $options);
             } catch (\Exception $ex) {

@@ -18,6 +18,11 @@ abstract class EcdpApi
     protected const BASE_URL = 'https://api.ecdp.app/';
 
     /**
+     * Public alias of BASE_URL (part of the order sync hash target, plan D6).
+     */
+    public const ECDP_BASE_URL = self::BASE_URL;
+
+    /**
      * @var \ExpertSender\Ecdp\Model\HttpClient
      */
     protected $httpClient;

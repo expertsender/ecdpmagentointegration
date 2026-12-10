@@ -28,17 +28,38 @@
 
     <table name="endora_expertsender_tasks" resource="default" engine="innodb" comment="ExpertSender tasks">
         <column xsi:type="int" name="id" unsigned="true" nullable="false" identity="true"/>
-        <column xsi:type="varchar" name="task" nullable="false" length="255" comment="Task name"/>
+        <column xsi:type="varchar" name="task" nullable="false" length="64" comment="Task name"/>
         <column xsi:type="int" name="object_id" unsigned="true" nullable="true" comment="Entity ID"/>
         <column xsi:type="smallint" name="attempts" unsigned="true" nullable="false" comment="Attempts"/>
         <column xsi:type="text" name="custom_data" nullable="true" comment="Object data"/>
         <column xsi:type="smallint" name="store" unsigned="true" nullable="false" comment="Store ID"/>
+        <column xsi:type="int" name="version" unsigned="true" nullable="false" default="0" comment="Row version"/>
+        <column xsi:type="smallint" name="force_send" unsigned="true" nullable="false" default="0"
+            comment="Force AddOrReplace"/>
         <constraint xsi:type="primary" referenceId="PRIMARY">
             <column name="id"/>
         </constraint>
         <constraint xsi:type="foreign" referenceId="ENDORA_EXPERTSENDER_TASKS_STORE_STORE_STORE_ID"
             table="endora_expertsender_order_status_mappings" column="store" referenceTable="store"
             referenceColumn="store_id" onDelete="CASCADE"/>
+        <!--
+            The UNIQUE (task, object_id) key is created by Setup/Patch/Schema/HardenTaskQueue.php
+            (Setup/TaskQueueMigration.php), after duplicates are removed. Do not declare it here and do
+            not add it to db_schema_whitelist.json: declarative schema runs before patches and would
+            fail on existing duplicates. See specs/001-order-status-sync/plan.md D3.
+        -->
+    </table>
+
+    <table name="endora_expertsender_order_sync_hashes" resource="default" engine="innodb"
+        comment="ExpertSender order sync payload hashes">
+        <column xsi:type="int" name="order_id" unsigned="true" nullable="false" comment="Order entity ID"/>
+        <column xsi:type="smallint" name="store" unsigned="true" nullable="false" comment="Store ID"/>
+        <column xsi:type="varchar" name="payload_hash" nullable="false" length="64" comment="Payload hash"/>
+        <column xsi:type="timestamp" name="updated_at" nullable="false" default="CURRENT_TIMESTAMP"
+            on_update="true" comment="Updated at"/>
+        <constraint xsi:type="primary" referenceId="PRIMARY">
+            <column name="order_id"/>
+        </constraint>
     </table>
 
     <table name="endora_expertsender_consents" resource="default" engine="innodb" comment="ExpertSender tasks">
