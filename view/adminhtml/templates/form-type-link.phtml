@@ -6,11 +6,10 @@
  */
 
 /** @var \Magento\Framework\View\Element\Template $block */
-
-const URL = 'adminhtml/system_config/edit/section/endora_expertsender_forms';
+$formSettingsUrl = $block->getUrl('adminhtml/system_config/edit', ['section' => 'endora_expertsender_forms']);
 ?>
 
 <h2>
     <?= $block->escapeHtml(__('You can change form single/double opt-in settings')) . ' '; ?>
-    <a href="<?= $block->escapeHtmlAttr(URL); ?>"><?= $block->escapeHtml(__('here')); ?></a>
+    <a href="<?= $block->escapeUrl($formSettingsUrl); ?>"><?= $block->escapeHtml(__('here')); ?></a>
 </h2>
